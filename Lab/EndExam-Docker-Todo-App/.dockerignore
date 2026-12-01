@@ -1,0 +1,28 @@
+# Version control
+.git
+.gitignore
+.gitattributes
+
+# Persistent data is mounted at run time, never baked into the image
+docker-data/
+
+# Python virtual environments and caches (** matches in every subfolder)
+venv/
+.venv/
+env/
+**/__pycache__/
+**/*.pyc
+
+# Local databases
+**/*.sqlite3
+**/*.sqlite3-journal
+
+# Generated during the image build
+staticfiles/
+
+# Not needed inside the image
+.env
+.dockerignore
+Dockerfile
+README.md
+screenshots/
