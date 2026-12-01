@@ -1,4 +1,4 @@
-/* Loaded only on the Add Task page through the extra_css block. */
+/* Loaded only on the Add Task and Edit Task pages through the extra_css block. */
 .char-count {
     margin: -0.4rem 0 0;
     font-size: 0.85rem;
@@ -7,4 +7,17 @@
 
 .char-count.near-limit {
     color: #a62b37;
+}
+
+/* Server-side validation message under the title (Add and Edit pages). */
+.field-error {
+    margin: -0.4rem 0 0;
+    color: #a62b37;
+    font-size: 0.9rem;
+}
+
+.checkbox-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
 }

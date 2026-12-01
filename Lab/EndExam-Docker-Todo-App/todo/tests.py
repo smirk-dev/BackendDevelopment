@@ -66,6 +66,11 @@ class CreateTests(TestCase):
         self.client.post(reverse('add_task'), {})
         self.assertEqual(Task.objects.count(), 0)
 
+    def test_blank_title_shows_error(self):
+        response = self.client.post(reverse('add_task'), {'title': '   '})
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Enter a task title.')
+
     def test_csrf_is_enforced(self):
         strict = Client(enforce_csrf_checks=True)
         response = strict.post(reverse('add_task'), {'title': 'no token'})
@@ -93,6 +98,64 @@ class UpdateTests(TestCase):
 
     def test_toggle_missing_is_404(self):
         self.assertEqual(self.client.post(reverse('toggle_task', args=[999])).status_code, 404)
+
+
+class EditTests(TestCase):
+    def setUp(self):
+        self.task = Task.objects.create(title='Submit DBMS record')
+        self.url = reverse('edit_task', args=[self.task.pk])
+
+    def test_get_renders_prefilled_form(self):
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'todo/edit_task.html')
+        self.assertContains(response, '<title>Edit Task | Task Tracker</title>')
+        self.assertContains(response, 'value="Submit DBMS record"')
+        self.assertContains(response, 'name="completed"')
+        self.assertNotContains(response, 'checked')
+        self.assertContains(response, 'csrfmiddlewaretoken')
+
+    def test_valid_post_updates_and_redirects(self):
+        response = self.client.post(self.url, {'title': '  Submit the DBMS lab record  ', 'completed': 'on'})
+        self.assertRedirects(response, reverse('task_list'))
+        self.task.refresh_from_db()
+        self.assertEqual(self.task.title, 'Submit the DBMS lab record')
+        self.assertTrue(self.task.completed)
+        self.assertEqual(Task.objects.count(), 1)
+
+    def test_unchecked_box_marks_incomplete(self):
+        Task.objects.filter(pk=self.task.pk).update(completed=True)
+        self.client.post(self.url, {'title': 'Submit DBMS record'})
+        self.task.refresh_from_db()
+        self.assertFalse(self.task.completed)
+
+    def test_invalid_post_rerenders_with_errors(self):
+        for bad in ({'title': '   '}, {}, {'title': 'x' * 201}):
+            response = self.client.post(self.url, bad)
+            self.assertEqual(response.status_code, 200)
+            self.assertTemplateUsed(response, 'todo/edit_task.html')
+            self.assertTrue(response.context['form'].errors)
+            self.assertContains(response, 'class="field-error"')
+        self.task.refresh_from_db()
+        self.assertEqual(self.task.title, 'Submit DBMS record')
+
+    def test_unknown_id_is_404(self):
+        missing = reverse('edit_task', args=[999])
+        self.assertEqual(self.client.get(missing).status_code, 404)
+        self.assertEqual(self.client.post(missing, {'title': 'x'}).status_code, 404)
+
+    def test_csrf_is_enforced(self):
+        strict = Client(enforce_csrf_checks=True)
+        response = strict.post(self.url, {'title': 'no token'})
+        self.assertEqual(response.status_code, 403)
+        self.task.refresh_from_db()
+        self.assertEqual(self.task.title, 'Submit DBMS record')
+
+    def test_list_has_edit_link_on_every_row(self):
+        Task.objects.create(title='Second task')
+        body = self.client.get(reverse('task_list')).content.decode()
+        self.assertEqual(body.count('>Edit</a>'), 2)
+        self.assertIn(f'href="{self.url}"', body)
 
 
 class DeleteTests(TestCase):

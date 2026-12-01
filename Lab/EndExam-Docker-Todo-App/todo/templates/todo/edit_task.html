@@ -1,0 +1,39 @@
+{% extends 'todo/base.html' %}
+{% load static %}
+
+{% block title %}Edit Task | Task Tracker{% endblock %}
+
+{% block extra_css %}
+    <link rel="stylesheet" href="{% static 'todo/css/add_task.css' %}">
+{% endblock %}
+
+{% block content %}
+    <section class="panel">
+        <h1>Edit task</h1>
+
+        <form method="post" class="task-form" novalidate>
+            {% csrf_token %}
+            <label for="title">Task title</label>
+            <input id="title" type="text" name="title"
+                   value="{{ form.title.value|default_if_none:'' }}"
+                   maxlength="200" required>
+            {% for error in form.title.errors %}
+                <p class="field-error">{{ error }}</p>
+            {% endfor %}
+
+            <label class="checkbox-row" for="completed">
+                <input id="completed" type="checkbox" name="completed"
+                       {% if form.completed.value %}checked{% endif %}>
+                Completed
+            </label>
+
+            <button type="submit">Save changes</button>
+        </form>
+
+        <p><a href="{% url 'task_list' %}">Back to task list</a></p>
+    </section>
+{% endblock %}
+
+{% block extra_js %}
+    <script src="{% static 'todo/js/char_count.js' %}" defer></script>
+{% endblock %}
