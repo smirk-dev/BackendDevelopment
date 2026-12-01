@@ -29,6 +29,7 @@ All the coursework, one folder per experiment or task. Live site: <https://smirk
 | 14 | PostgreSQL: relational vs document databases (optional) | [`Lab/Exp14-PostgreSQL/`](Lab/Exp14-PostgreSQL/) |
 | 15 | Django To-Do app, both versions of the manual | [`Lab/Exp15-Django-Todo-App/`](Lab/Exp15-Django-Todo-App/) |
 | Exam 01 | Lab examination: "My Notes", a notes app with Express, EJS and MongoDB | [`Lab/Exam01-Notes-App/`](Lab/Exam01-Notes-App/) |
+| End Exam | Final examination: the Exp 15 Django To-Do app in Docker, with port mapping and a `docker-data/` volume that keeps the SQLite database | [`Lab/EndExam-Docker-Todo-App/`](Lab/EndExam-Docker-Todo-App/) |
 
 ## Theory tasks and assignments
 
@@ -64,6 +65,10 @@ npm start
 # Python folders (Theory Tasks 2, 3, 6, Exp 15)
 py -3 -m venv .venv && .venv\Scripts\activate
 pip install -r requirements.txt
+
+# End Exam (Docker): from inside Lab/EndExam-Docker-Todo-App
+docker build -t todo-app:v1 .
+docker run -d --name todo-app -p 8080:8000 -v "$(pwd)/docker-data:/app/data" todo-app:v1
 ```
 
 MongoDB experiments expect a server on `localhost:27017`. The PostgreSQL work runs Postgres in Docker;

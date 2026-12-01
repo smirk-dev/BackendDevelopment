@@ -72,6 +72,9 @@ window.SITE = {
     { id: 'Lab/Exam01-Notes-App', group: 'lab', num: 'Exam 01', title: 'Lab exam: My Notes',
       summary: 'Add, edit, delete, search, category filter, validation and a live database inspector page.',
       stack: ['Express', 'EJS', 'MongoDB'] },
+    { id: 'Lab/EndExam-Docker-Todo-App', group: 'lab', num: 'End Exam', title: 'Dockerized To-Do app',
+      summary: 'The Exp 15 Django app in a Docker image, port 8080 mapped, SQLite kept in a mounted docker-data/ folder across container rebuilds.',
+      stack: ['Docker', 'Django', 'SQLite', 'Gunicorn'] },
 
     // Theory
     { id: 'Theory/Task1', group: 'theory', num: 'Task 1', title: 'Node.js, npm, Express and EJS',
