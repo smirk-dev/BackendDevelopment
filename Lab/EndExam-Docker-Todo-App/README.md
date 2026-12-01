@@ -9,8 +9,8 @@ Existing Application" (60 marks).
 ## Application description
 
 **Task Tracker**, the Django To-Do app from [Experiment 15 (v2)](../Exp15-Django-Todo-App/),
-packaged as a Docker image. You can add a task, see every task newest first, mark a task
-complete or incomplete, and delete it. Tasks are rows in a SQLite database. In the container
+packaged as a Docker image. You can add a task, see every task newest first, edit a task's
+title, mark a task complete or incomplete, and delete it. Tasks are rows in a SQLite database. In the container
 that file is `/app/data/db.sqlite3`, and `/app/data` is mounted from `docker-data/` on the host,
 so the tasks are still there after the container is removed.
 
@@ -18,11 +18,15 @@ so the tasks are still there after the container is removed.
 |---|---|---|
 | View all tasks | `/` | GET |
 | Create a task | `/add/` | GET (form), POST (save) |
+| Update: edit the title and the completed box | `/task/<id>/edit/` | GET (form filled in), POST (save) |
 | Update: mark complete / incomplete | `/toggle/<id>/` | POST |
 | Delete a task | `/delete/<id>/` | POST |
 | Admin site | `/admin/` | Django admin |
 
-Every POST form carries a CSRF token. A GET on toggle or delete returns 405, and an unknown id returns 404.
+Every POST form carries a CSRF token. A GET on toggle or delete returns 405, and an unknown id returns 404
+(also on the edit page). Add and Edit use the same `TaskForm` (`todo/forms.py`). The title is stripped,
+it must not be empty and it can be at most 200 characters. An invalid form comes back with the message
+under the field, for example "Enter a task title.".
 
 ## Technologies used
 
@@ -54,8 +58,19 @@ EndExam-Docker-Todo-App/
 
 ## What changed from Exp 15 v2
 
-The app code (models, views, templates, static files, tests) is the same as Exp 15 v2. Only
-the settings changed, so the app can run inside a container:
+The model, the list/toggle/delete views and the static files are the same as Exp 15 v2. The
+**edit view** is new:
+
+- `todo/forms.py`: `TaskForm`, a `ModelForm` on `title` and `completed`. `add_task` now uses it
+  too, so both pages validate the same way, and a blank title shows an error instead of being
+  ignored silently.
+- `edit_task` view and `task/<id>/edit/` URL (`get_object_or_404`, then redirect to the list after
+  saving), `edit_task.html`, and an **Edit** button on every row of the list.
+- 8 more tests (32 in total). The edit tests cover the form filled in on GET, a valid POST
+  that saves and redirects, invalid POSTs (blank, missing, 201 characters) shown again with
+  errors, 404 on an unknown id, CSRF, and the Edit link on every row.
+
+The settings changed so the app can run inside a container:
 
 - `DATA_DIR` environment variable picks the database folder. The image sets it to `/app/data`.
   If it is not set, the database stays next to `manage.py` as before.
@@ -74,7 +89,7 @@ venv\Scripts\activate             # Git Bash: source venv/Scripts/activate
 pip install -r requirements.txt
 python manage.py migrate
 python manage.py runserver        # http://127.0.0.1:8000/
-python manage.py test todo        # 24 tests
+python manage.py test todo        # 32 tests
 ```
 
 Gunicorn does not run on Windows, so locally the app uses Django's `runserver`. Inside the
@@ -260,7 +275,7 @@ docker exec todo-app python -c "import sqlite3; db = sqlite3.connect('/app/data/
 | 5. Data in a local directory mounted as a volume | `-v "$(pwd)/docker-data:/app/data"` (screenshot 04) |
 | 6. Data kept after stop, remove, recreate | screenshots 05, 06, 07 |
 | 7. Documentation | this README |
-| Create, view, update / complete, delete | `/add/`, `/`, `/toggle/<id>/`, `/delete/<id>/` (screenshot 09) |
+| Create, view, update, complete, delete | `/add/`, `/`, `/task/<id>/edit/`, `/toggle/<id>/`, `/delete/<id>/` (screenshots 09, 10) |
 | Required files | app source, `Dockerfile`, `.dockerignore`, `README.md`, `docker-data/` |
 | `docker build`, `run`, `ps`, `logs`, `stop`, `rm`, `exec` | all used below and in the screenshots |
 
@@ -276,26 +291,31 @@ docker exec todo-app python -c "import sqlite3; db = sqlite3.connect('/app/data/
 | 6 | New container created | [`06-new-container-created.png`](screenshots/06-new-container-created.png) |
 | 7 | Data available after recreating | [`07-data-after-recreate-browser.png`](screenshots/07-data-after-recreate-browser.png), [`07-data-after-recreate-terminal.png`](screenshots/07-data-after-recreate-terminal.png) |
 | extra | `docker logs` after the CRUD requests | [`08-docker-logs.png`](screenshots/08-docker-logs.png) |
-| extra | Create, update, delete over HTTP with curl | [`09-crud-over-http.png`](screenshots/09-crud-over-http.png) |
+| extra | Create, edit, complete, delete over HTTP with curl | [`09-crud-over-http.png`](screenshots/09-crud-over-http.png) |
+| extra | The edit form for task 3 | [`10-edit-form-in-browser.png`](screenshots/10-edit-form-in-browser.png) |
 
 Screenshots 03 and 07 show the same list on purpose. The first was taken before
 `docker stop` / `docker rm`, the second after the new container started (container
-`278ed611d2d2` before, `585c4ec1ac03` after).
+`9dc40b8f7c4e` before, `dddf7ed6ea85` after). Task 3 is the one edited through `/task/3/edit/`.
+It was added as "Finish Research Methodology slides" and saved as "Finish the Research
+Methodology slides and mail them to the group", and the new title is there in both.
 
 ## Checks run
 
 On 2026-12-01, from Git Bash on Windows 11 with Docker Desktop (server 29.5.2). Port 8080 was
 checked first (`netstat -ano`, nothing listening), so the manual's host port is used.
 
-**Tests.** The Exp 15 v2 suite passes on the containerized code, both locally and inside the image:
+**Tests.** 32 tests: the 24 from Exp 15 v2 plus 8 for the edit view and the shared form. They
+pass locally and inside the image:
 
 ```text
 $ python manage.py test todo
-Found 24 test(s).
-Ran 24 tests ... OK
+Found 32 test(s).
+Ran 32 tests in 3.693s
+OK
 
 $ docker run --rm todo-app:v1 python manage.py test todo
-Ran 24 tests in 2.704s
+Ran 32 tests in 1.792s
 OK
 ```
 
@@ -306,19 +326,19 @@ Django 6.1.3, asgiref 3.13.0, gunicorn 27.0.1, sqlparse 0.6.1, tzdata 2026.6 and
 ```text
 $ docker images todo-app
 IMAGE         ID             DISK USAGE   CONTENT SIZE   EXTRA
-todo-app:v1   988414761e48        250MB         53.3MB
+todo-app:v1   345c6a09d679        250MB         53.3MB
 ```
 
 **Run with an empty `docker-data/`.**
 
 ```text
 $ ls -la docker-data
--rw-r--r-- 1 surya 197609 0 Dec  1 15:52 .gitkeep
+-rw-r--r-- 1 surya 197609 0 Dec  1 16:12 .gitkeep
 $ docker run -d --name todo-app -p 8080:8000 -v "$(pwd)/docker-data:/app/data" todo-app:v1
-278ed611d2d273cb507837eb274f0429a4344868719e6483acceca9048d208fd
+9dc40b8f7c4e3030cff766cd85ae44fbbd27c58b33ba9e6982f95c6a12cf3825
 $ docker ps
 CONTAINER ID   IMAGE         COMMAND                  CREATED         STATUS         PORTS                                         NAMES
-278ed611d2d2   todo-app:v1   "sh -c 'python manag…"   4 seconds ago   Up 4 seconds   0.0.0.0:8080->8000/tcp, [::]:8080->8000/tcp   todo-app
+9dc40b8f7c4e   todo-app:v1   "sh -c 'python manag…"   4 seconds ago   Up 3 seconds   0.0.0.0:8080->8000/tcp, [::]:8080->8000/tcp   todo-app
 $ docker logs todo-app
 Running migrations:
   Applying contenttypes.0001_initial... OK
@@ -334,31 +354,35 @@ Running migrations:
 |---|---|
 | `POST /add/` x6 (six titles) | `302` → `/` each time |
 | `POST /toggle/2/`, `POST /toggle/4/` | `302`, both now completed |
+| `GET /task/3/edit/` | title box filled in: `value="Finish Research Methodology slides"` |
+| `POST /task/3/edit/` with the new title | `302` → `/`, title changed |
+| `POST /task/3/edit/` with title `"   "` | `200`, form shown again with `<p class="field-error">Enter a task title.</p>` |
+| `GET /task/99/edit/` | `404` |
 | `POST /delete/5/` | `302`, task 5 gone |
 | `POST /add/` without the token | `403` |
 | `GET /toggle/1/` | `405` |
 | `POST /delete/99/` | `404` |
-| `GET /static/todo/css/style.css` | `200 text/css`, 1880 bytes (WhiteNoise) |
+| `GET /static/todo/css/style.css` | `200 text/css`, 1996 bytes (WhiteNoise) |
 
 **Data on the host and in the container.**
 
 ```text
 $ ls -la docker-data
--rw-r--r-- 1 surya 197609      0 Dec  1 15:52 .gitkeep
--rw-r--r-- 1 surya 197609 135168 Dec  1 16:02 db.sqlite3
+-rw-r--r-- 1 surya 197609      0 Dec  1 16:12 .gitkeep
+-rw-r--r-- 1 surya 197609 135168 Dec  1 16:21 db.sqlite3
 $ docker exec todo-app ls -la /app/data
-drwxrwxrwx 1 root    root       512 Dec  1 10:32 .
--rwxrwxrwx 1 root    root         0 Dec  1 10:22 .gitkeep
--rw-r--r-- 1 appuser appuser 135168 Dec  1 10:32 db.sqlite3
+drwxrwxrwx 1 root    root       512 Dec  1 10:51 .
+-rwxrwxrwx 1 root    root         0 Dec  1 10:42 .gitkeep
+-rw-r--r-- 1 appuser appuser 135168 Dec  1 10:51 db.sqlite3
 $ docker exec todo-app python -c "...SELECT id, title, completed FROM todo_task ORDER BY id..."
 (1, 'Revise Docker volumes and port mapping for the end exam', 0)
 (2, 'Submit the DBMS lab record', 1)
-(3, 'Finish the Research Methodology slides', 0)
+(3, 'Finish the Research Methodology slides and mail them to the group', 0)
 (4, 'Pay the hostel mess fee', 1)
 (6, 'Call home on Sunday', 0)
 ```
 
-(`ls` on the host shows IST, the container shows UTC: 16:02 IST = 10:32 UTC.)
+(`ls` on the host shows IST, the container shows UTC: 16:21 IST = 10:51 UTC.)
 
 **Stop, remove, recreate.**
 
@@ -372,28 +396,28 @@ CONTAINER ID   IMAGE     COMMAND   CREATED   STATUS    PORTS     NAMES
 $ curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8080/
 000
 $ ls -la docker-data
--rw-r--r-- 1 surya 197609 135168 Dec  1 16:02 db.sqlite3
+-rw-r--r-- 1 surya 197609 135168 Dec  1 16:21 db.sqlite3
 $ docker run -d --name todo-app -p 8080:8000 -v "$(pwd)/docker-data:/app/data" todo-app:v1
-585c4ec1ac03dec8a704557a10320fddb711ddf0bc3479200cfa3a23582c8a9d
+dddf7ed6ea85718de795bd63f6276bd72eb02119ac555717df16352bee20e5fd
 $ docker logs todo-app
 Running migrations:
   No migrations to apply.
 [INFO] Listening at: http://0.0.0.0:8000 (1)
 ```
 
-**After recreating.** The page and the table hold the same five tasks, with tasks 2 and 4
-still completed:
+**After recreating.** The page and the table hold the same five tasks. Task 3 keeps its edited
+title, and tasks 2 and 4 are still completed:
 
 ```text
 $ docker exec todo-app python -c "...SELECT id, title, completed FROM todo_task ORDER BY id..."
 (1, 'Revise Docker volumes and port mapping for the end exam', 0)
 (2, 'Submit the DBMS lab record', 1)
-(3, 'Finish the Research Methodology slides', 0)
+(3, 'Finish the Research Methodology slides and mail them to the group', 0)
 (4, 'Pay the hostel mess fee', 1)
 (6, 'Call home on Sunday', 0)
 ```
 
 Gunicorn logs the static file as `200 0` because WhiteNoise sends it with `sendfile`, which
-the access log does not count. curl received the full 1880 bytes.
+the access log does not count. curl received the full file.
 
 The container was stopped and removed at the end. The `todo-app:v1` image is kept.
