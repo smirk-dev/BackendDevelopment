@@ -1,0 +1,16 @@
+# Python / Django
+venv/
+.venv/
+__pycache__/
+*.pyc
+staticfiles/
+.env
+
+# Local (non-Docker) database next to manage.py
+/db.sqlite3
+/db.sqlite3-journal
+
+# SQLite temp files in the mounted data folder
+docker-data/*.sqlite3-journal
+docker-data/*.sqlite3-wal
+docker-data/*.sqlite3-shm
